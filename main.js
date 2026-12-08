@@ -195,6 +195,7 @@ function loadProjectSettings() {
     updateFormInputs(settings);
     updateActiveButtons(settings);
     resetSearch();
+    resetStatusFilter();
     updateUIState();
 }
 
@@ -1317,6 +1318,7 @@ function setEnvelopeEnabled(envelopeId, enabled) {
     card?.classList.toggle('is-disabled', !enabled);
     
     updateEnvelopeCounts();
+    applySearchFilter(); // with a status filter on, the card may now be hidden
     saveToLocalStorage();
 }
 
@@ -1330,6 +1332,7 @@ function updateEnvelopeCounts() {
     document.getElementById('record-count').textContent = total;
     document.getElementById('print-count').textContent = printable;
     document.getElementById('pdf-btn').disabled = printable === 0;
+    updateStatusFilterCounts(total, printable);
 }
 
 // ============================================================================
@@ -1392,20 +1395,82 @@ function applySearchFilter() {
     
     let shown = 0;
     envelopes.forEach(envelope => {
-        const matches = envelopeMatchesSearch(envelope, terms);
+        const matches = envelopeMatchesSearch(envelope, terms) && envelopeMatchesStatus(envelope);
         if (matches) shown++;
         cards.get(envelope.id)?.classList.toggle('search-hidden', !matches);
     });
     
+    const isFiltering = terms.length > 0 || statusFilter !== 'all';
     document.getElementById('search-count').textContent =
-        terms.length ? `${shown} of ${envelopes.length}` : '';
+        isFiltering ? `${shown} of ${envelopes.length}` : '';
     
     const emptyMessage = document.getElementById('search-empty');
-    const noResults = terms.length > 0 && shown === 0 && envelopes.length > 0;
+    const noResults = isFiltering && shown === 0 && envelopes.length > 0;
     emptyMessage.classList.toggle('hidden', !noResults);
     if (noResults) {
-        emptyMessage.textContent = `No envelopes match “${input.value.trim()}”.`;
+        emptyMessage.textContent = getNoResultsMessage(input.value.trim(), terms.length > 0);
     }
+}
+
+function getNoResultsMessage(query, hasSearch) {
+    if (hasSearch && statusFilter === 'all') {
+        return `No envelopes match “${query}”.`;
+    }
+    if (hasSearch) {
+        const group = statusFilter === 'skipped' ? 'envelopes that won’t print' : 'envelopes set to print';
+        return `No ${group} match “${query}”.`;
+    }
+    if (statusFilter === 'skipped') {
+        return 'Every envelope is set to print.';
+    }
+    return 'No envelopes are set to print. Turn one on to include it in the PDF.';
+}
+
+// ---------------------------------------------------------------------------
+// Print status filter (All / Printing / Not printing). A view choice only:
+// it never changes what prints and isn't saved.
+// ---------------------------------------------------------------------------
+
+const STATUS_FILTER_LABELS = {
+    all: 'All',
+    printing: 'Printing',
+    skipped: 'Not printing'
+};
+
+let statusFilter = 'all';
+
+function envelopeMatchesStatus(envelope) {
+    if (statusFilter === 'printing') return !envelope.disabled;
+    if (statusFilter === 'skipped') return Boolean(envelope.disabled);
+    return true;
+}
+
+function setStatusFilter(value) {
+    statusFilter = STATUS_FILTER_LABELS[value] ? value : 'all';
+    
+    const select = document.getElementById('status-filter');
+    if (select) {
+        select.value = statusFilter;
+        select.classList.toggle('is-filtered', statusFilter !== 'all');
+    }
+    
+    applySearchFilter();
+}
+
+function resetStatusFilter() {
+    statusFilter = 'all';
+    const select = document.getElementById('status-filter');
+    if (select) {
+        select.value = 'all';
+        select.classList.remove('is-filtered');
+    }
+}
+
+function updateStatusFilterCounts(total, printable) {
+    const counts = { all: total, printing: printable, skipped: total - printable };
+    document.querySelectorAll('#status-filter option').forEach(option => {
+        option.textContent = `${STATUS_FILTER_LABELS[option.value]} (${counts[option.value]})`;
+    });
 }
 
 function renderSearchSuggestions() {
@@ -1419,7 +1484,9 @@ function renderSearchSuggestions() {
         return;
     }
     
-    const matches = state.currentProject.envelopes.filter(e => envelopeMatchesSearch(e, terms));
+    const matches = state.currentProject.envelopes.filter(e =>
+        envelopeMatchesSearch(e, terms) && envelopeMatchesStatus(e)
+    );
     searchState.suggestions = matches.slice(0, MAX_SEARCH_SUGGESTIONS);
     if (searchState.activeIndex >= searchState.suggestions.length) {
         searchState.activeIndex = -1;

@@ -224,6 +224,11 @@
                                    aria-controls="search-suggestions">
                             <ul id="search-suggestions" class="search-suggestions hidden" role="listbox"></ul>
                         </div>
+                        <select id="status-filter" class="status-filter" aria-label="Show envelopes" onchange="setStatusFilter(this.value)">
+                            <option value="all">All</option>
+                            <option value="printing">Printing</option>
+                            <option value="skipped">Not printing</option>
+                        </select>
                         <span id="search-count" class="search-count" aria-live="polite"></span>
                     </div>
                     <div class="grid-view-controls">

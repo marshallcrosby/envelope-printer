@@ -275,7 +275,7 @@ input[type="number"]:hover,
 input[type="search"]:hover,
 select:hover,
 textarea:hover {
-    background: var(--surface-sunken);
+    background-color: var(--surface-sunken);
 }
 
 input[type="text"]:focus,
@@ -284,7 +284,7 @@ input[type="search"]:focus,
 select:focus,
 textarea:focus {
     outline: none;
-    background: var(--surface);
+    background-color: var(--surface);
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
 }
@@ -720,7 +720,7 @@ input[type="file"] {
     align-items: center;
     gap: 12px;
     flex: 1 1 300px;
-    max-width: 520px;
+    max-width: 680px;
 }
 
 .search-field {
@@ -741,6 +741,26 @@ input[type="file"] {
 #search-input {
     padding: 11px 16px 11px 40px;
     border-radius: var(--radius-pill);
+}
+
+/* Print status filter: a pill select that turns ink when a filter is on */
+.view-options .status-filter {
+    flex-shrink: 0;
+    width: auto;
+    padding: 11px 38px 11px 16px;
+    border-radius: var(--radius-pill);
+    font-weight: 500;
+    background-position: right 14px center;
+}
+
+.view-options .status-filter.is-filtered {
+    background-color: var(--ink);
+    color: white;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23ffffff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.view-options .status-filter.is-filtered:focus {
+    border-color: var(--ink);
 }
 
 .search-count {
@@ -1175,6 +1195,14 @@ input[type="file"] {
 }
 
 @media (max-width: 600px) {
+    .envelope-search {
+        flex-wrap: wrap;
+    }
+
+    .search-field {
+        flex-basis: 100%;
+    }
+
     .container {
         padding: 16px 14px 32px;
     }
