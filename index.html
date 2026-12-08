@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Envelope Printer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- Geist is the interface font; the rest are address fonts offered in Text settings -->
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Roboto:wght@400;500;700&family=Open+Sans:wght@400;600;700&family=Lato:wght@400;700&family=Montserrat:wght@400;600;700&family=Raleway:wght@400;600;700&family=Playfair+Display:wght@400;700&family=Merriweather:wght@400;700&family=PT+Sans:wght@400;700&family=Nunito:wght@400;700&family=Crimson+Text:wght@400;700&family=Dancing+Script:wght@400;700&family=Pacifico&family=Courier+Prime:wght@400;700&family=Source+Code+Pro:wght@400;700&family=Ubuntu:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+    <link rel="stylesheet" href="main.css">
+    <link rel="stylesheet" href="print.css" media="print">
+</head>
+<body>
+    <div class="container">
+        <header class="topbar">
+            <div class="brand">
+                <span class="brand-mark" aria-hidden="true"><i class="fa fa-envelope"></i></span>
+                <span class="brand-name">Envelope Printer</span>
+            </div>
+            <div class="topbar-actions">
+                <div class="icon-btn-group">
+                    <button class="icon-btn" id="undo-btn" onclick="undo()" disabled title="Undo" aria-label="Undo">
+                        <i class="fa fa-rotate-left" aria-hidden="true"></i>
+                    </button>
+                    <button class="icon-btn" id="redo-btn" onclick="redo()" disabled title="Redo" aria-label="Redo">
+                        <i class="fa fa-rotate-right" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <button class="btn btn-primary" onclick="generatePDF()" disabled id="pdf-btn">
+                    <i class="fa fa-file-arrow-down" aria-hidden="true"></i> Download PDF
+                </button>
+            </div>
+        </header>
+
+        <div class="page-heading">
+            <h1 id="project-title">Envelopes</h1>
+            <div id="csv-info" class="heading-stats hidden">
+                <span class="stat-pill"><strong id="record-count">0</strong> envelopes</span>
+                <span class="stat-pill stat-pill-print"><strong id="print-count">0</strong> will print</span>
+            </div>
+        </div>
+
+        <div class="main-layout">
+            <!-- Controls Panel -->
+            <aside class="controls-panel">
+                <!-- Project Management -->
+                <section class="section">
+                    <div class="section-header">
+                        <h2>Projects</h2>
+                        <div class="icon-btn-group">
+                            <button class="icon-btn" onclick="createNewProject()" title="New project" aria-label="New project">
+                                <i class="fa fa-plus" aria-hidden="true"></i>
+                            </button>
+                            <button class="icon-btn" onclick="downloadBackup()" title="Download backup" aria-label="Download backup">
+                                <i class="fa fa-download" aria-hidden="true"></i>
+                            </button>
+                            <label class="icon-btn" for="backup-upload" title="Restore backup" aria-label="Restore backup">
+                                <i class="fa fa-upload" aria-hidden="true"></i>
+                            </label>
+                            <input type="file" id="backup-upload" accept=".json" onchange="uploadBackup(event)">
+                        </div>
+                    </div>
+                    <ul class="projects-list" id="projects-list"></ul>
+                </section>
+
+                <!-- Envelopes -->
+                <section class="section">
+                    <div class="section-header">
+                        <h2>Addresses</h2>
+                    </div>
+                    <div class="button-row">
+                        <label class="btn btn-dark" for="csv-upload">
+                            <i class="fa fa-file-csv" aria-hidden="true"></i> Upload CSV
+                        </label>
+                        <input type="file" id="csv-upload" accept=".csv" onchange="handleCSVUpload(event)">
+                        <button class="btn btn-secondary" onclick="showAddEnvelopeModal()">
+                            <i class="fa fa-plus" aria-hidden="true"></i> Add envelope
+                        </button>
+                    </div>
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="ignore-no-address" checked>
+                        <label for="ignore-no-address">Skip rows with no street address</label>
+                    </div>
+                </section>
+
+                <!-- Envelope Settings -->
+                <section class="section">
+                    <div class="section-header">
+                        <h2>Envelope size</h2>
+                    </div>
+                    <div class="form-group">
+                        <label for="envelope-preset">Size</label>
+                        <select id="envelope-preset" onchange="handleEnvelopePresetChange()">
+                            <option value="custom">Custom</option>
+                            <option value="10" selected>#10 Business (9.5" × 4.125")</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Orientation</label>
+                        <div class="segmented">
+                            <button class="alignment-btn active" data-orientation="landscape" onclick="setOrientation('landscape')">Landscape</button>
+                            <button class="alignment-btn" data-orientation="portrait" onclick="setOrientation('portrait')">Portrait</button>
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <div class="form-group">
+                            <label for="envelope-width">Width (in)</label>
+                            <input type="number" id="envelope-width" value="9.5" step="0.125" min="1" max="20" onchange="updateEnvelopeSize()">
+                        </div>
+                        <div class="form-group">
+                            <label for="envelope-height">Height (in)</label>
+                            <input type="number" id="envelope-height" value="4.125" step="0.125" min="1" max="20" onchange="updateEnvelopeSize()">
+                        </div>
+                    </div>
+                    <button class="btn btn-secondary btn-block" id="save-custom-size-btn" onclick="showSaveCustomSizeModal()" style="display: none;">
+                        <i class="fa fa-bookmark" aria-hidden="true"></i> Save as preset
+                    </button>
+                </section>
+
+                <!-- Text Settings -->
+                <section class="section">
+                    <div class="section-header">
+                        <h2>Text</h2>
+                    </div>
+                    <div class="input-group">
+                        <div class="form-group form-group-grow">
+                            <label for="font-family">Font</label>
+                            <select id="font-family" onchange="updateTextSettings()">
+                                <option value="Roboto">Roboto</option>
+                                <option value="Open Sans">Open Sans</option>
+                                <option value="Lato">Lato</option>
+                                <option value="Montserrat">Montserrat</option>
+                                <option value="Raleway">Raleway</option>
+                                <option value="Playfair Display">Playfair Display</option>
+                                <option value="Merriweather">Merriweather</option>
+                                <option value="PT Sans">PT Sans</option>
+                                <option value="Nunito">Nunito</option>
+                                <option value="Crimson Text">Crimson Text</option>
+                                <option value="Dancing Script">Dancing Script</option>
+                                <option value="Pacifico">Pacifico</option>
+                                <option value="Courier Prime">Courier Prime</option>
+                                <option value="Source Code Pro">Source Code Pro</option>
+                                <option value="Ubuntu">Ubuntu</option>
+                            </select>
+                        </div>
+                        <div class="form-group form-group-narrow">
+                            <label for="font-size">Size</label>
+                            <input type="number" id="font-size" value="16" min="8" max="72" onchange="updateTextSettings()">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Alignment</label>
+                        <div class="segmented">
+                            <button class="alignment-btn active" data-align="left" onclick="setAlignment('left')" aria-label="Align left"><i class="fa fa-align-left" aria-hidden="true"></i></button>
+                            <button class="alignment-btn" data-align="center" onclick="setAlignment('center')" aria-label="Align center"><i class="fa fa-align-center" aria-hidden="true"></i></button>
+                            <button class="alignment-btn" data-align="right" onclick="setAlignment('right')" aria-label="Align right"><i class="fa fa-align-right" aria-hidden="true"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Color</label>
+                        <div class="color-options">
+                            <button class="color-swatch" data-color="#000000" style="--swatch: #000000" onclick="setTextColor('#000000')" title="Black" aria-label="Black"></button>
+                            <button class="color-swatch" data-color="#4a4a4f" style="--swatch: #4a4a4f" onclick="setTextColor('#4a4a4f')" title="Charcoal" aria-label="Charcoal"></button>
+                            <button class="color-swatch" data-color="#1d3461" style="--swatch: #1d3461" onclick="setTextColor('#1d3461')" title="Navy" aria-label="Navy"></button>
+                            <button class="color-swatch" data-color="#1e5631" style="--swatch: #1e5631" onclick="setTextColor('#1e5631')" title="Forest" aria-label="Forest"></button>
+                            <button class="color-swatch" data-color="#7b1e2e" style="--swatch: #7b1e2e" onclick="setTextColor('#7b1e2e')" title="Burgundy" aria-label="Burgundy"></button>
+                            <label class="color-swatch color-custom" title="Pick any color">
+                                <input type="color" id="text-color" value="#000000" aria-label="Pick any color"
+                                       oninput="previewTextColor(this.value)"
+                                       onchange="setTextColor(this.value)">
+                            </label>
+                            <span class="color-value" id="text-color-value">#000000</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Return Address -->
+                <section class="section">
+                    <div class="section-header">
+                        <h2>Return address</h2>
+                        <span class="section-note">Optional</span>
+                    </div>
+                    <div class="form-group">
+                        <label for="return-address" class="visually-hidden">Return address</label>
+                        <textarea id="return-address" rows="3" placeholder="Your name&#10;123 Street&#10;City, State ZIP" onchange="updateReturnAddress()"></textarea>
+                    </div>
+                    <div class="form-group form-group-inline">
+                        <label for="return-font-size">Font size</label>
+                        <input type="number" id="return-font-size" value="10" min="6" max="36" onchange="updateReturnAddress()">
+                    </div>
+                </section>
+            </aside>
+
+            <!-- Preview Panel -->
+            <main class="preview-panel">
+                <div class="section-header">
+                    <h2>Preview</h2>
+                </div>
+                <div id="preview-info" class="empty-state">
+                    <span class="empty-state-icon" aria-hidden="true"><i class="fa fa-envelope-open-text"></i></span>
+                    <p class="empty-state-title">No envelopes yet</p>
+                    <p>Upload a CSV with name and address columns, or add an envelope by hand.</p>
+                </div>
+                <div class="view-options hidden" id="view-options">
+                    <div class="envelope-search">
+                        <div class="search-field">
+                            <i class="fa fa-magnifying-glass search-icon" aria-hidden="true"></i>
+                            <input type="search"
+                                   id="search-input"
+                                   placeholder="Search names or addresses"
+                                   autocomplete="off"
+                                   spellcheck="false"
+                                   role="combobox"
+                                   aria-label="Search envelopes"
+                                   aria-autocomplete="list"
+                                   aria-expanded="false"
+                                   aria-controls="search-suggestions">
+                            <ul id="search-suggestions" class="search-suggestions hidden" role="listbox"></ul>
+                        </div>
+                        <span id="search-count" class="search-count" aria-live="polite"></span>
+                    </div>
+                    <div class="grid-view-controls">
+                        <span class="grid-view-label">Columns</span>
+                        <div class="segmented column-btns">
+                            <button class="column-btn" data-cols="1" onclick="setGridColumns(1)">1</button>
+                            <button class="column-btn" data-cols="2" onclick="setGridColumns(2)">2</button>
+                            <button class="column-btn active" data-cols="3" onclick="setGridColumns(3)">3</button>
+                            <button class="column-btn" data-cols="4" onclick="setGridColumns(4)">4</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="search-empty" class="search-empty hidden"></div>
+                <div id="envelopes-container" class="envelopes-grid cols-3"></div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Modal for applying position to all envelopes -->
+    <div id="position-modal" class="modal-overlay hidden" onclick="closePositionModal(false)">
+        <div class="modal" onclick="event.stopPropagation()">
+            <h3>Move every envelope?</h3>
+            <p>Apply this text position to all envelopes in this project, or just this one.</p>
+            <div class="modal-buttons">
+                <button class="btn btn-secondary" onclick="closePositionModal(false)">Just this one</button>
+                <button class="btn btn-primary" onclick="closePositionModal(true)">Apply to all</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for adding envelope manually -->
+    <div id="add-envelope-modal" class="modal-overlay hidden" onclick="closeAddEnvelopeModal()">
+        <div class="modal" onclick="event.stopPropagation()">
+            <h3>Add envelope</h3>
+            <div class="form-group">
+                <label for="manual-address">Address</label>
+                <textarea id="manual-address" rows="5" placeholder="Name&#10;Street address&#10;City, State ZIP"></textarea>
+            </div>
+            <div class="modal-buttons">
+                <button class="btn btn-secondary" onclick="closeAddEnvelopeModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="addManualEnvelope()">Add envelope</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for saving custom envelope size -->
+    <div id="save-custom-size-modal" class="modal-overlay hidden" onclick="closeSaveCustomSizeModal()">
+        <div class="modal" onclick="event.stopPropagation()">
+            <h3>Save as preset</h3>
+            <div class="form-group">
+                <label for="custom-size-name">Preset name</label>
+                <input type="text" id="custom-size-name" placeholder="e.g., Holiday cards">
+                <p class="modal-note" id="custom-size-preview"></p>
+            </div>
+            <div class="modal-buttons">
+                <button class="btn btn-secondary" onclick="closeSaveCustomSizeModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="saveCustomSize()">Save preset</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for editing address text -->
+    <div id="edit-address-modal" class="modal-overlay hidden" onclick="closeEditAddressModal()">
+        <div class="modal" onclick="event.stopPropagation()">
+            <h3>Edit address</h3>
+            <div class="form-group">
+                <label for="edit-address-text">Address</label>
+                <textarea id="edit-address-text" rows="5" placeholder="Name&#10;Street address&#10;City, State ZIP"></textarea>
+            </div>
+            <div class="modal-buttons">
+                <button class="btn btn-secondary" onclick="closeEditAddressModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="saveEditedAddress()">Save changes</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="main.js"></script>
+</body>
+</html>

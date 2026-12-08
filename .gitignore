@@ -1,0 +1,8 @@
+# macOS
+.DS_Store
+
+# Address lists contain personal data; keep them out of the repo
+*.csv
+
+# Backups exported from the app
+envelope-printer-backup-*.json

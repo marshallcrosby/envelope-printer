@@ -1,0 +1,125 @@
+/* Print Stylesheet for Envelope Printer */
+
+@media print {
+    /* Hide all UI elements */
+    header,
+    .topbar,
+    .page-heading,
+    .preview-panel > .section-header,
+    .controls-panel,
+    .view-options,
+    .btn,
+    .btn-danger,
+    .modal-overlay,
+    button {
+        display: none !important;
+    }
+
+    /* Reset body and container styles */
+    body {
+        margin: 0;
+        padding: 0;
+        background: white;
+    }
+
+    .container {
+        max-width: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .main-layout {
+        display: block;
+        grid-template-columns: none;
+    }
+
+    .preview-panel {
+        padding: 0;
+        margin: 0;
+        box-shadow: none;
+        background: white;
+    }
+
+    .preview-panel h2 {
+        display: none;
+    }
+
+    /* Reset envelope grid for printing */
+    .envelopes-grid {
+        display: block;
+        gap: 0;
+    }
+
+    /* Each envelope card on its own page */
+    .envelope-card {
+        page-break-after: always;
+        page-break-inside: avoid;
+        border: none;
+        padding: 0;
+        margin: 0;
+        background: white;
+        width: 100%;
+        height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* Last envelope shouldn't have page break */
+    .envelope-card:last-child {
+        page-break-after: auto;
+    }
+
+    /* Search only filters the screen; turned-off envelopes never print */
+    .envelope-card.search-hidden {
+        display: flex;
+    }
+
+    .envelope-card.is-disabled,
+    .envelope-toggle,
+    #search-empty {
+        display: none !important;
+    }
+
+    /* Envelope preview styling for print */
+    .envelope-preview {
+        border: 1px solid #ccc !important;
+        background: white !important;
+        box-shadow: none !important;
+        position: relative;
+        margin: auto;
+    }
+
+    /* Address text styling */
+    .address-text {
+        position: absolute;
+        white-space: pre-line;
+        line-height: 1.4;
+    }
+
+    /* Ensure fonts are rendered */
+    .address-text,
+    .return-address {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        color: black;
+    }
+
+    /* Remove any hover effects */
+    .address-text:hover,
+    .envelope-card:hover {
+        outline: none;
+        cursor: default;
+    }
+
+    /* Ensure proper page orientation - this can be overridden per envelope if needed */
+    @page {
+        margin: 0.5in;
+        size: auto;
+    }
+
+    /* Landscape orientation for wider envelopes */
+    @page :first {
+        size: landscape;
+    }
+}
