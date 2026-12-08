@@ -964,7 +964,7 @@ input[type="file"] {
 .address-text {
     position: absolute;
     padding: 5px;
-    white-space: pre-line;
+    white-space: pre; /* no wrapping, so the preview matches the PDF */
     line-height: 1.4;
     color: #111;
     cursor: move;

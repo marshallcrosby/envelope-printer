@@ -23,6 +23,9 @@ const ENVELOPE_PRESETS = {
 
 const SCALE_MAP = { 1: 0.8, 2: 0.5, 3: 0.35, 4: 0.25 };
 const DPI = 96;
+// Shared by the preview and the PDF so they lay out text the same way
+const LINE_HEIGHT = 1.4;
+const ADDRESS_PADDING_PX = 5;
 const DEFAULT_POSITION = { x: 50, y: 50 };
 const DEFAULT_TEXT_COLOR = '#000000';
 
@@ -752,6 +755,7 @@ function createEnvelopeCardHTML(envelope, settings, dimensions, scale) {
                          font-family: '${settings.fontFamily}', sans-serif;
                          font-size: ${settings.fontSize * scale}px;
                          text-align: ${settings.alignment};
+                         padding: ${ADDRESS_PADDING_PX * scale}px;
                          color: ${safeColor(settings.textColor)};
                          left: ${envelope.position.x}%;
                          top: ${envelope.position.y}%;
@@ -774,6 +778,7 @@ function createReturnAddressHTML(settings, envelopeId, scale) {
                  font-family: '${settings.fontFamily}', sans-serif;
                  font-size: ${settings.returnFontSize * scale}px;
                  text-align: left;
+                 padding: ${ADDRESS_PADDING_PX * scale}px;
                  color: ${safeColor(settings.textColor)};
                  left: ${settings.returnPosition.x}%;
                  top: ${settings.returnPosition.y}%;
@@ -1638,35 +1643,77 @@ async function generatePDF() {
 function addReturnAddressToPDF(pdf, settings, dimensions) {
     if (!settings.returnAddress?.trim()) return;
     
-    pdf.setFont(settings.fontFamily.toLowerCase().replace(/\s+/g, '-'));
-    pdf.setFontSize(settings.returnFontSize);
-    pdf.setTextColor(safeColor(settings.textColor));
+    setPDFTextStyle(pdf, settings, settings.returnFontSize);
     
-    const x = (settings.returnPosition.x / 100) * dimensions.width;
-    const y = (settings.returnPosition.y / 100) * dimensions.height;
+    // The return address is anchored at its top-left corner, like the preview
+    const padding = ADDRESS_PADDING_PX / DPI;
     const lines = settings.returnAddress.split('\n');
-    const lineHeight = settings.returnFontSize / 72;
     
-    lines.forEach((line, lineIndex) => {
-        const yPos = y + (lineIndex * lineHeight);
-        pdf.text(line, x, yPos, { align: 'left' });
+    drawPDFTextBlock(pdf, lines, {
+        left: (settings.returnPosition.x / 100) * dimensions.width + padding,
+        top: (settings.returnPosition.y / 100) * dimensions.height + padding,
+        align: 'left',
+        lineHeight: pxToInches(settings.returnFontSize) * LINE_HEIGHT
     });
 }
 
 function addRecipientAddressToPDF(pdf, envelope, settings, dimensions) {
-    pdf.setFont(settings.fontFamily.toLowerCase().replace(/\s+/g, '-'));
-    pdf.setFontSize(settings.fontSize);
-    pdf.setTextColor(safeColor(settings.textColor));
+    setPDFTextStyle(pdf, settings, settings.fontSize);
     
-    const x = (envelope.position.x / 100) * dimensions.width;
-    const y = (envelope.position.y / 100) * dimensions.height;
+    // The position is the center of the address block, like the preview
     const lines = envelope.address.split('\n');
-    const lineHeight = settings.fontSize / 72;
-    const align = settings.alignment;
+    const lineHeight = pxToInches(settings.fontSize) * LINE_HEIGHT;
+    const blockWidth = measurePDFBlockWidth(pdf, lines);
+    const blockHeight = lines.length * lineHeight;
+    const centerX = (envelope.position.x / 100) * dimensions.width;
+    const centerY = (envelope.position.y / 100) * dimensions.height;
     
-    lines.forEach((line, lineIndex) => {
-        const yPos = y + (lineIndex * lineHeight);
-        pdf.text(line, x, yPos, { align });
+    drawPDFTextBlock(pdf, lines, {
+        left: centerX - blockWidth / 2,
+        top: centerY - blockHeight / 2,
+        width: blockWidth,
+        align: settings.alignment,
+        lineHeight
+    });
+}
+
+// Font sizes in the app are CSS pixels (96 per inch); the PDF works in inches/points
+function pxToInches(px) {
+    return px / DPI;
+}
+
+// jsPDF only has Helvetica, Times and Courier built in, so use the closest match
+const PDF_FONT_FALLBACKS = {
+    'Playfair Display': ['times', 'normal'],
+    'Merriweather': ['times', 'normal'],
+    'Crimson Text': ['times', 'normal'],
+    'Dancing Script': ['times', 'italic'],
+    'Pacifico': ['times', 'italic'],
+    'Courier Prime': ['courier', 'normal'],
+    'Source Code Pro': ['courier', 'normal']
+};
+
+function setPDFTextStyle(pdf, settings, fontSizePx) {
+    const [family, style] = PDF_FONT_FALLBACKS[settings.fontFamily] || ['helvetica', 'normal'];
+    pdf.setFont(family, style);
+    pdf.setFontSize(fontSizePx * 72 / DPI);
+    pdf.setTextColor(safeColor(settings.textColor));
+}
+
+function measurePDFBlockWidth(pdf, lines) {
+    return Math.max(0, ...lines.map(line => pdf.getTextWidth(line)));
+}
+
+// Lays out lines the way CSS does: each line sits in a box LINE_HEIGHT tall,
+// with its text vertically centered in that box.
+function drawPDFTextBlock(pdf, lines, { left, top, width = 0, align = 'left', lineHeight }) {
+    const x = align === 'center' ? left + width / 2
+            : align === 'right' ? left + width
+            : left;
+    
+    lines.forEach((line, index) => {
+        const y = top + (index + 0.5) * lineHeight;
+        pdf.text(line, x, y, { align, baseline: 'middle' });
     });
 }
 
