@@ -86,6 +86,24 @@
                     </div>
                 </section>
 
+                <!-- Print groups: saved on/off selections -->
+                <section class="section">
+                    <div class="section-header">
+                        <h2>Print groups</h2>
+                        <div class="icon-btn-group">
+                            <button class="icon-btn" id="save-group-btn" onclick="showSaveGroupModal()" title="Save current selection as a group" aria-label="Save current selection as a group">
+                                <i class="fa fa-bookmark" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="button-row">
+                        <button class="btn btn-secondary" id="print-all-btn" onclick="setAllEnvelopesEnabled(true)">Print all</button>
+                        <button class="btn btn-secondary" id="print-none-btn" onclick="setAllEnvelopesEnabled(false)">Print none</button>
+                    </div>
+                    <ul class="projects-list groups-list" id="print-groups-list"></ul>
+                    <p class="groups-empty" id="print-groups-empty">Turn envelopes on or off, then save the selection as a group to switch back to it anytime.</p>
+                </section>
+
                 <!-- Envelope Settings -->
                 <section class="section">
                     <div class="section-header">
@@ -286,6 +304,23 @@
             <div class="modal-buttons">
                 <button class="btn btn-secondary" onclick="closeSaveCustomSizeModal()">Cancel</button>
                 <button class="btn btn-primary" onclick="saveCustomSize()">Save preset</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for saving a print group -->
+    <div id="save-group-modal" class="modal-overlay hidden" onclick="closeSaveGroupModal()">
+        <div class="modal" onclick="event.stopPropagation()">
+            <h3>Save print group</h3>
+            <div class="form-group">
+                <label for="group-name">Group name</label>
+                <input type="text" id="group-name" placeholder="e.g., Holiday cards"
+                       onkeydown="if (event.key === 'Enter') savePrintGroup()">
+                <p class="modal-note" id="group-preview"></p>
+            </div>
+            <div class="modal-buttons">
+                <button class="btn btn-secondary" onclick="closeSaveGroupModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="savePrintGroup()">Save group</button>
             </div>
         </div>
     </div>

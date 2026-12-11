@@ -692,6 +692,45 @@ input[type="file"] {
 }
 
 /* ==========================================================================
+   Print groups (rows reuse the project list styles)
+   ========================================================================== */
+
+.groups-list:not(:empty) {
+    margin-top: 12px;
+}
+
+.group-item .group-name {
+    flex: 1;
+    min-width: 0;
+    padding: 3px 6px;
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.project-item .group-update {
+    font-size: 11px;
+}
+
+.project-item .group-update:hover {
+    background: var(--surface-sunken);
+    color: var(--ink);
+}
+
+.project-item.active .group-update:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: white;
+}
+
+.groups-empty {
+    margin-top: 12px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--muted);
+}
+
+/* ==========================================================================
    Preview toolbar: search + columns
    ========================================================================== */
 

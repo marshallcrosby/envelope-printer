@@ -1191,9 +1191,11 @@ function getHistory(projectId) {
 }
 
 // What an undo step covers: the name, envelopes and settings.
-// The grid column count is a view choice, so it isn't tracked.
+// The grid column count is a view choice, so it isn't tracked. Saving,
+// renaming or deleting a print group isn't a step either, but applying
+// one is, since that changes which envelopes print.
 function snapshotProject(project) {
-    const { csvData, settings, ...rest } = project;
+    const { csvData, settings, printGroups, ...rest } = project;
     const { gridColumns, ...trackedSettings } = settings;
     return JSON.stringify({ ...rest, settings: trackedSettings });
 }
@@ -1333,6 +1335,200 @@ function updateEnvelopeCounts() {
     document.getElementById('print-count').textContent = printable;
     document.getElementById('pdf-btn').disabled = printable === 0;
     updateStatusFilterCounts(total, printable);
+    renderPrintGroups();
+}
+
+// ============================================================================
+// PRINT GROUPS
+// A group is a saved on/off selection, e.g. "everyone but the neighbors".
+// Each entry is matched by envelope id, or by address text if the id is gone
+// (re-uploading a CSV gives every envelope a new id). Envelopes a group
+// doesn't know about are left as they are when it's applied.
+// ============================================================================
+
+function getPrintGroups() {
+    if (!state.currentProject) return [];
+    if (!Array.isArray(state.currentProject.printGroups)) {
+        state.currentProject.printGroups = [];
+    }
+    return state.currentProject.printGroups;
+}
+
+function snapshotSelection() {
+    return state.currentProject.envelopes.map(envelope => ({
+        id: envelope.id,
+        address: envelope.address,
+        print: !envelope.disabled
+    }));
+}
+
+function findGroupEntry(group, envelope) {
+    return group.entries.find(entry => entry.id === envelope.id)
+        || group.entries.find(entry => entry.address === envelope.address);
+}
+
+// Whether each envelope would print if this group were applied now
+function wouldPrintWithGroup(group, envelope) {
+    const entry = findGroupEntry(group, envelope);
+    return entry ? entry.print : !envelope.disabled;
+}
+
+function groupMatchesCurrent(group) {
+    const envelopes = state.currentProject.envelopes;
+    let known = 0;
+    for (const envelope of envelopes) {
+        const entry = findGroupEntry(group, envelope);
+        if (!entry) continue;
+        known++;
+        if (entry.print === Boolean(envelope.disabled)) return false;
+    }
+    return known > 0;
+}
+
+function renderPrintGroups() {
+    const list = document.getElementById('print-groups-list');
+    if (!list || !state.currentProject) return;
+    
+    const groups = getPrintGroups();
+    const envelopes = state.currentProject.envelopes;
+    const hasEnvelopes = envelopes.length > 0;
+    
+    list.innerHTML = groups.map(group => {
+        const isActive = hasEnvelopes && groupMatchesCurrent(group);
+        const printCount = envelopes.filter(e => wouldPrintWithGroup(group, e)).length;
+        const name = escapeHtml(group.name);
+        return `
+            <li class="project-item group-item ${isActive ? 'active' : ''}"
+                onclick="applyPrintGroup(${group.id})"
+                ondblclick="renamePrintGroup(${group.id})"
+                title="Click to use this group · double-click to rename">
+                <span style="flex: 1; min-width: 0;">
+                    <span class="group-name">${name}</span>
+                    <small title="${printCount} of ${envelopes.length} will print">${printCount}</small>
+                </span>
+                <button class="btn btn-danger group-update" title="Replace with current selection"
+                        aria-label="Replace ${name} with current selection"
+                        onclick="updatePrintGroup(${group.id}, event)">
+                    <i class="fa fa-arrows-rotate" aria-hidden="true"></i>
+                </button>
+                <button class="btn btn-danger" title="Delete group" aria-label="Delete ${name}"
+                        onclick="deletePrintGroup(${group.id}, event)">×</button>
+            </li>
+        `;
+    }).join('');
+    
+    document.getElementById('print-groups-empty')?.classList.toggle('hidden', groups.length > 0);
+    ['save-group-btn', 'print-all-btn', 'print-none-btn'].forEach(id => {
+        const button = document.getElementById(id);
+        if (button) button.disabled = !hasEnvelopes;
+    });
+}
+
+function showSaveGroupModal() {
+    if (!state.currentProject?.envelopes.length) return;
+    
+    const total = state.currentProject.envelopes.length;
+    const printable = getPrintableEnvelopes().length;
+    const input = document.getElementById('group-name');
+    input.value = `Group ${getPrintGroups().length + 1}`;
+    document.getElementById('group-preview').textContent =
+        `${printable} of ${total} envelopes will print with this group.`;
+    toggleModal('save-group-modal', true);
+    setTimeout(() => input.select(), 50);
+}
+
+function closeSaveGroupModal() {
+    toggleModal('save-group-modal', false);
+}
+
+function savePrintGroup() {
+    const name = document.getElementById('group-name').value.trim();
+    if (!name) {
+        alert('Please enter a name for this group');
+        return;
+    }
+    
+    getPrintGroups().push({
+        id: Date.now(),
+        name,
+        entries: snapshotSelection()
+    });
+    
+    renderPrintGroups();
+    saveToLocalStorage();
+    closeSaveGroupModal();
+}
+
+function findPrintGroup(groupId) {
+    return getPrintGroups().find(group => group.id === groupId);
+}
+
+function applyPrintGroup(groupId) {
+    const group = findPrintGroup(groupId);
+    if (!group) return;
+    
+    state.currentProject.envelopes.forEach(envelope => {
+        const entry = findGroupEntry(group, envelope);
+        if (entry) envelope.disabled = !entry.print;
+    });
+    
+    refreshPrintSelection();
+}
+
+function updatePrintGroup(groupId, event) {
+    event.stopPropagation();
+    const group = findPrintGroup(groupId);
+    if (!group) return;
+    if (!confirm(`Replace “${group.name}” with the envelopes set to print right now?`)) return;
+    
+    group.entries = snapshotSelection();
+    renderPrintGroups();
+    saveToLocalStorage();
+}
+
+function renamePrintGroup(groupId) {
+    const group = findPrintGroup(groupId);
+    if (!group) return;
+    
+    const name = prompt('Rename group', group.name)?.trim();
+    if (!name || name === group.name) return;
+    
+    group.name = name;
+    renderPrintGroups();
+    saveToLocalStorage();
+}
+
+function deletePrintGroup(groupId, event) {
+    event.stopPropagation();
+    const group = findPrintGroup(groupId);
+    if (!group || !confirm(`Delete the group “${group.name}”? Your envelopes won't change.`)) return;
+    
+    state.currentProject.printGroups = getPrintGroups().filter(g => g.id !== groupId);
+    renderPrintGroups();
+    saveToLocalStorage();
+}
+
+function setAllEnvelopesEnabled(enabled) {
+    if (!state.currentProject) return;
+    state.currentProject.envelopes.forEach(envelope => {
+        envelope.disabled = !enabled;
+    });
+    refreshPrintSelection();
+}
+
+function refreshPrintSelection() {
+    document.querySelectorAll('.envelope-card').forEach(card => {
+        const envelope = state.currentProject.envelopes
+            .find(e => e.id === Number(card.dataset.envelopeId));
+        if (!envelope) return;
+        card.classList.toggle('is-disabled', Boolean(envelope.disabled));
+        const checkbox = card.querySelector('.envelope-toggle input');
+        if (checkbox) checkbox.checked = !envelope.disabled;
+    });
+    
+    updateEnvelopeCounts();
+    applySearchFilter();
+    saveToLocalStorage();
 }
 
 // ============================================================================
@@ -1805,6 +2001,7 @@ function loadFromLocalStorage() {
         
         const parsed = JSON.parse(data);
         state.projects = parsed.projects || [];
+        state.customEnvelopeSizes = parsed.customEnvelopeSizes || [];
         state.currentProjectId = parsed.currentProjectId;
         state.currentProject = state.projects.find(p => p.id === state.currentProjectId);
     } catch (error) {
@@ -1881,7 +2078,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function initializeModals() {
-    const modalIds = ['position-modal', 'add-envelope-modal', 'save-custom-size-modal', 'edit-address-modal'];
+    const modalIds = ['position-modal', 'add-envelope-modal', 'save-custom-size-modal', 'edit-address-modal', 'save-group-modal'];
     modalIds.forEach(id => {
         const modal = document.getElementById(id);
         modal?.classList.add('hidden');
